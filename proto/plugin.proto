@@ -1,0 +1,239 @@
+syntax = "proto3";
+
+package plugin;
+option go_package = "github.com/u2moyiyi/plugin-sdk/proto";
+
+// ================ 插件向主程序暴露的接口 ================
+
+service PluginService {
+  // 健康检查
+  rpc Health(HealthRequest) returns (HealthResponse);
+  // 获取插件元信息
+  rpc GetInfo(GetInfoRequest) returns (PluginInfo);
+  // 处理 HTTP 请求
+  rpc HandleRequest(HttpRequest) returns (HttpResponse);
+  // 关闭通知
+  rpc Shutdown(ShutdownRequest) returns (ShutdownResponse);
+}
+
+// ================ 主程序向插件暴露的接口 ================
+
+service HostService {
+  // 数据库操作代理
+  rpc DBExec(DBExecRequest) returns (DBExecResponse);
+  rpc DBQuery(DBQueryRequest) returns (DBQueryResponse);
+  rpc DBQueryOne(DBQueryOneRequest) returns (DBQueryOneResponse);
+  rpc DBInsert(DBInsertRequest) returns (DBInsertResponse);
+  rpc DBUpdate(DBUpdateRequest) returns (DBUpdateResponse);
+  rpc DBDelete(DBDeleteRequest) returns (DBDeleteResponse);
+
+  // 缓存操作代理
+  rpc CacheGet(CacheGetRequest) returns (CacheGetResponse);
+  rpc CacheSet(CacheSetRequest) returns (CacheSetResponse);
+
+  // 配置读取
+  rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
+
+  // 日志输出
+  rpc Log(LogRequest) returns (LogResponse);
+}
+
+// ================ HTTP 请求/响应模型 ================
+
+message HttpRequest {
+  string method   = 1;
+  string path     = 2;
+  map<string, string> headers = 3;
+  map<string, string> query   = 4;
+  bytes  body     = 5;
+  string userId   = 6;
+  string username = 7;
+  repeated string roles = 8;
+}
+
+message HttpResponse {
+  int32  status_code = 1;
+  map<string, string> headers = 2;
+  bytes  body        = 3;
+}
+
+// ================ 数据库代理模型 ================
+
+message DBExecRequest {
+  string sql       = 1;
+  string table     = 2;
+  string pluginId  = 3;
+  repeated string args = 4;
+}
+
+message DBExecResponse {
+  int64  rows_affected = 1;
+  int64  last_insert_id = 2;
+  string error         = 3;
+}
+
+message DBQueryRequest {
+  string sql      = 1;
+  string table    = 2;
+  string pluginId = 3;
+  repeated string args = 4;
+}
+
+message DBQueryResponse {
+  repeated Row rows = 1;
+  string error      = 2;
+}
+
+message DBQueryOneRequest {
+  string sql      = 1;
+  string table    = 2;
+  string pluginId = 3;
+  repeated string args = 4;
+}
+
+message DBQueryOneResponse {
+  Row    row   = 1;
+  string error = 2;
+}
+
+message Row {
+  map<string, string> values = 1;
+}
+
+message DBInsertRequest {
+  string table    = 1;
+  string pluginId = 2;
+  map<string, string> data = 3;
+}
+
+message DBInsertResponse {
+  int64  last_insert_id = 1;
+  string error          = 2;
+}
+
+message DBUpdateRequest {
+  string sql       = 1;
+  string table     = 2;
+  string pluginId  = 3;
+  repeated string args = 4;
+}
+
+message DBUpdateResponse {
+  int64  rows_affected = 1;
+  string error         = 2;
+}
+
+message DBDeleteRequest {
+  string sql       = 1;
+  string table     = 2;
+  string pluginId  = 3;
+  repeated string args = 4;
+}
+
+message DBDeleteResponse {
+  int64  rows_affected = 1;
+  string error         = 2;
+}
+
+// ================ 缓存模型 ================
+
+message CacheGetRequest {
+  string key      = 1;
+  string pluginId = 2;
+}
+
+message CacheGetResponse {
+  string value = 1;
+  bool   found = 2;
+}
+
+message CacheSetRequest {
+  string key      = 1;
+  string value    = 2;
+  int64  ttl_sec  = 3;
+  string pluginId = 4;
+}
+
+message CacheSetResponse {
+  bool   success = 1;
+}
+
+// ================ 配置模型 ================
+
+message GetConfigRequest {
+  string key      = 1;
+  string pluginId = 2;
+}
+
+message GetConfigResponse {
+  string value = 1;
+}
+
+// ================ 日志模型 ================
+
+message LogRequest {
+  string level    = 1;
+  string message  = 2;
+  string pluginId = 3;
+}
+
+message LogResponse {}
+
+// ================ 插件信息模型 ================
+
+message PluginInfo {
+  string id          = 1;
+  string name        = 2;
+  string version     = 3;
+  string description = 4;
+  repeated string db_tables = 5;
+  repeated RouteInfo routes = 6;
+  repeated MenuInfo  menus  = 7;
+  FrontendInfo frontend = 8;
+}
+
+message RouteInfo {
+  string path    = 1;
+  string method  = 2;
+  string summary = 3;
+}
+
+message MenuInfo {
+  string name     = 1;
+  string icon     = 2;
+  string path     = 3;
+  int32  order    = 4;
+  bool   hidden   = 5;
+  repeated MenuInfo children = 6;
+}
+
+message FrontendInfo {
+  bool   enabled = 1;
+  string version = 2;
+  repeated FrontendRoute routes = 3;
+}
+
+message FrontendRoute {
+  string path      = 1;
+  string name      = 2;
+  string component = 3;
+  string title     = 4;
+  string icon      = 5;
+  bool   hidden    = 6;
+}
+
+// ================ 通用模型 ================
+
+message HealthRequest {}
+message HealthResponse {
+  bool   healthy = 1;
+  string message = 2;
+}
+
+message GetInfoRequest {}
+message ShutdownRequest {
+  bool force = 1;
+}
+message ShutdownResponse {
+  bool accepted = 1;
+}
